@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>LiFi WiFi App</title>
+  <style>
+    body {
+      text-align: center;
+      background: black;
+      color: white;
+      font-family: Arial;
+    }
+
+    input, button {
+      padding: 10px;
+      margin: 10px;
+      font-size: 16px;
+    }
+
+    .flash {
+      background: white !important;
+      color: black !important;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>LiFi Message (WiFi)</h1>
+
+<input type="text" id="msg" placeholder="Enter message">
+<br>
+<button onclick="sendMessage()">Send</button>
+
+<h3 id="received">Waiting...</h3>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<script>
+// 🔥 YOUR FIREBASE CONFIG HERE
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+  projectId: "YOUR_PROJECT",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// 📤 Send message
+function sendMessage() {
+  const msg = document.getElementById("msg").value;
+
+  db.ref("lifi").set({
+    text: msg,
+    time: Date.now()
+  });
+}
+
+// 📥 Receive message
+db.ref("lifi").on("value", async (snapshot) => {
+  const data = snapshot.val();
+
+  if (data) {
+    document.getElementById("received").innerText = data.text;
+
+    triggerTorch();
+  }
+});
+
+// 🔦 Torch function
+async function triggerTorch() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" }
+    });
+
+    const track = stream.getVideoTracks()[0];
+    const capabilities = track.getCapabilities();
+
+    if (capabilities.torch) {
+      await track.applyConstraints({
+        advanced: [{ torch: true }]
+      });
+
+      setTimeout(async () => {
+        await track.applyConstraints({
+          advanced: [{ torch: false }]
+        });
+      }, 2000);
+
+    } else {
+      fallbackFlash();
+    }
+
+  } catch (e) {
+    fallbackFlash();
+  }
+}
+
+// fallback
+function fallbackFlash() {
+  document.body.classList.add("flash");
+
+  setTimeout(() => {
+    document.body.classList.remove("flash");
+  }, 2000);
+}
+</script>
+
+</body>
+</html>
